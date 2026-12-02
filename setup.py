@@ -22,6 +22,6 @@ setup(name='samestr',
       packages=find_packages(),
       package_data={'samestr': ['samestr', 'LICENSE']},
       install_requires=requirements,
-      scripts=['samestr/samestr', 'samestr/convert/kpileup.py', 'samestr/convert/kp2np.py',
-               'samestr/convert/dump_file.py', 'samestr/convert/filter_sam.py'],
+      # commands are entry points ([project.scripts] in pyproject.toml), not
+      # `scripts=`: see samestr/_entrypoints.py
       include_package_data=True)
