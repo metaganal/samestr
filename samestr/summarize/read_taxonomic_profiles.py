@@ -3,6 +3,7 @@ import numpy as np
 from functools import reduce
 from os.path import basename
 import re
+import gzip
 
 import logging
 
@@ -16,8 +17,10 @@ def identify_taxonomic_profile_database(file_fn):
     profile_tool = ''
     profile_version = ''
 
-    with open(file_fn, 'r') as f:
+    opener = gzip.open if file_fn.endswith('.gz') else open
+    with opener(file_fn, 'rt') as f:
         lines = f.readlines()
+
     header = [l.split('#')[1].strip() for l in lines if l.startswith('#')]
 
     if header[0].startswith('mpa_'):
@@ -42,7 +45,8 @@ def read_metaphlan_profile(file_fn):
     keeping only the 'clade' and 'relative_abundance' columns, and adding the
     'file_fn' column to the dataframe.
     """
-    with open(file_fn, 'r') as f:
+    opener = gzip.open if file_fn.endswith('.gz') else open
+    with opener(file_fn, 'rt') as f:
         lines = f.readlines()
 
     # Determine the format of the input file
@@ -91,7 +95,8 @@ def read_motus_profile(file_fn):
     keeping only the 'clade' and 'relative_abundance', and adding the
     'file_fn' column to the dataframe.
     """
-    with open(file_fn, 'r') as f:
+    opener = gzip.open if file_fn.endswith('.gz') else open
+    with opener(file_fn, 'rt') as f:
         lines = f.readlines()
 
     # Determine the format of the input file

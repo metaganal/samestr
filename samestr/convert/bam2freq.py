@@ -1,4 +1,4 @@
-from os.path import isfile
+from os.path import isfile, exists
 from os import remove
 import logging
 
@@ -15,10 +15,10 @@ def bam2freq(arg):
         to SNV profiles (numpy arrays).
     """
 
-    oosp = ooSubprocess.ooSubprocess(tmp_dir=arg['tmp_dir'])
     if not arg:
         LOG.error('Empty input')
         return None
+    oosp = ooSubprocess.ooSubprocess(tmp_dir=arg['tmp_dir'])
 
     if not isfile(arg['kp']):
         LOG.debug('Piling: %s' % arg['sorted_bam'])
@@ -54,11 +54,10 @@ def bam2freq(arg):
         
     # clean up
     if not arg['keep_tmp_files']:
-        remove(arg['gene_file'])
-        remove(arg['contig_map'])
-        remove(arg['kp'])
-        remove(arg['sorted_bam'])
-        remove(arg['sorted_bam'] + '.bai')
+        for f in (arg['gene_file'], arg['contig_map'], arg['kp'],
+                  arg['sorted_bam'], arg['sorted_bam'] + '.bai'):
+            if exists(f):
+                remove(f)
 
     LOG.debug('Finished: %s' % arg['np'])
     return arg
