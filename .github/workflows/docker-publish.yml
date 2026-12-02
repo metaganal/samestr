@@ -14,12 +14,16 @@ on:
     tags: [ 'v*.*.*' ]
   pull_request:
     branches: [ "main" ]
+  # Manual (re)build, e.g. after changing the conda environment
+  workflow_dispatch:
 
 env:
   # Use docker.io for Docker Hub if empty
   REGISTRY: ghcr.io
-  # github.repository as <account>/<repo>
+  # github.repository as <account>/<repo>, e.g. ghcr.io/metaganal/samestr
   IMAGE_NAME: ${{ github.repository }}
+  # Local tag of the image built for the smoke test
+  TEST_TAG: samestr:test
 
 
 jobs:
@@ -35,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       # Install the cosign tool except on PR
       # https://github.com/sigstore/cosign-installer
@@ -68,6 +72,53 @@ jobs:
         uses: docker/metadata-action@96383f45573cb7f253c731d3b3ab81c87ef81934 # v5.0.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # main -> :main and :latest, every build -> :sha-<short>,
+          # tag v1.2.3 -> :1.2.3 and :1.2, PR -> :pr-<n> (not pushed).
+          # Pin pipelines to :sha-<short> or a version tag, not :latest.
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # Build once into the local Docker daemon and check the image works
+      # before anything is pushed. The push step below reuses the cache.
+      - name: Build image for testing
+        uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v5.0.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.TEST_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test image
+        run: |
+          docker run --rm "$TEST_TAG" samestr --version
+          for cmd in convert merge stats filter compare summarize fst; do
+            docker run --rm "$TEST_TAG" samestr "$cmd" --help > /dev/null
+          done
+          # tools convert calls; `ps` is needed by Nextflow's task metrics
+          docker run --rm "$TEST_TAG" bash -c 'for t in samtools kpileup.py kp2np.py ps; do command -v "$t" || { echo "missing: $t"; exit 1; }; done'
+          # merging pre-merged inputs, including one with a single sample
+          docker run --rm -i "$TEST_TAG" python - <<'PY'
+          import os, tempfile
+          import numpy as np
+          from samestr.merge.freq2freqs import freq2freqs
+          d = tempfile.mkdtemp()
+          for sub, names in (("a", ["S1"]), ("b", ["S2", "S3"])):
+              os.makedirs(f"{d}/{sub}")
+              np.savez_compressed(f"{d}/{sub}/t__X.npz", np.ones((len(names), 5, 4)))
+          os.makedirs(f"{d}/out")
+          freq2freqs({"clade": "t__X", "output_dir": f"{d}/out", "input_files": [
+              [["S1"], f"{d}/a/t__X.npz"], [["S2", "S3"], f"{d}/b/t__X.npz"]]})
+          names = open(f"{d}/out/t__X.names.txt").read().split()
+          assert names == ["S1", "S2", "S3"], names
+          assert np.load(f"{d}/out/t__X.npz")["arr_0"].shape == (3, 5, 4)
+          print("merge OK:", names)
+          PY
 
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action

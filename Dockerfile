@@ -6,9 +6,11 @@ LABEL description="SameStr Docker Image"
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-RUN apt update
-RUN apt upgrade -y
-RUN apt clean
+# procps provides `ps`, which Nextflow uses to collect task metrics
+RUN apt update && \
+  apt upgrade -y && \
+  apt install -y --no-install-recommends procps && \
+  apt clean && rm -rf /var/lib/apt/lists/*
 
 ADD LICENSE MANIFEST.in README.md environment.yml pyproject.toml requirements.txt setup.py /opt/software/samestr/
 ADD samestr /opt/software/samestr/samestr/
