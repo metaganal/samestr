@@ -77,7 +77,8 @@ def freq2freqs(args):
             )
             return False
 
-        clade_samples += (sample if isize > 1 else (sample,))
+        # pre-merged inputs carry a list of names (possibly of length 1)
+        clade_samples += (sample if isinstance(sample, list) else [sample])
 
     # per clade, save freqs and names to file
     np.savez_compressed(output_file + '.npz', clade_freqs, allow_pickle=True)
