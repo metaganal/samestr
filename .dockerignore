@@ -1,0 +1,9 @@
+.git
+.github
+.pixi
+**/__pycache__
+*.egg-info
+build
+dist
+example
+assets

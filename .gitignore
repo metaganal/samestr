@@ -28,3 +28,6 @@ venv/
 #VSCode
 .vscode/
 .qodo
+
+# pixi environments
+.pixi/

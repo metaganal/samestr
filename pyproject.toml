@@ -29,3 +29,48 @@ dependencies = { file = ["requirements.txt"] }
 "Homepage" = "https://github.com/danielpodlesny/samestr"
 "Bug Tracker" = "https://github.com/danielpodlesny/samestr/issues"
 "Publication" = "https://doi.org/10.1186/s40168-022-01251-w"
+
+# ---------------------------------------------------------------------------
+# pixi: the conda tools (samtools, muscle, mafft, blast) and SameStr itself.
+#
+#     pixi install               # runtime environment (.pixi/envs/default)
+#     pixi run samestr --help
+#     pixi run -e test test      # pytest
+#
+# The versions match environment.yml (the mamba fallback). After editing this
+# section, run `pixi lock` and commit pixi.lock: the Docker image installs with
+# `pixi install --locked`, and CI fails a stale lock before building.
+# Needs pixi >= 0.41 (older: rename [tool.pixi.workspace] to [tool.pixi.project]).
+# ---------------------------------------------------------------------------
+
+[tool.pixi.workspace]
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+[tool.pixi.dependencies]
+python = "3.9.*"
+biopython = "1.81.*"
+numpy = "1.24.2.*"
+pandas = "1.5.3.*"
+scipy = "1.10.0.*"
+blast = ">=2.6.0"
+muscle = "3.8.1551.*"
+mafft = "7.515.*"
+samtools = "0.1.19.*"
+
+[tool.pixi.pypi-dependencies]
+samestr = { path = ".", editable = true }
+
+[tool.pixi.feature.test.dependencies]
+pytest = ">=7"
+
+[tool.pixi.feature.test.tasks]
+test = "python -m pytest tests -ra"
+
+[tool.pixi.tasks]
+smoke = "samestr --version && samestr merge --help > /dev/null"
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+# same package versions as default, plus pytest
+test = { features = ["test"], solve-group = "default" }

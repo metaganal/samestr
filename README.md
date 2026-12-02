@@ -69,39 +69,48 @@ Here, we present a pipeline to process data starting from raw single or paired-e
 - [summarize](#summarize): summarize shared strains and strain co-occurrence `tsv`
 
 # Installation
-It is highly recommended to install SameStr in a conda environment, which will install the required dependencies automatically.
+Install with [pixi](https://pixi.sh) where possible; it reads the environment
+from `pyproject.toml` and installs the exact versions in `pixi.lock`. Otherwise
+use mamba (or micromamba), or pip/uv with the external tools installed
+separately. Plain `conda` is not used for this fork.
 
 ## Requirements
 SameStr requires python>=3.9 and has been tested with the following software versions:
-- Samtoools (v0.1.19)
+- Samtools (v0.1.19)
 - MUSCLE (v3.8.31)
 - Glibc (v2.28)
 
 SameStr is fully compatible with the databases from mOTUs (v2, 2.5, 3, +) and MetaPhlAn (mpa_vJun23_CHOCOPhlAnSGB_202307, mpa_vOct22_CHOCOPhlAnSGB_202212, mpa_vJun23_CHOCOPhlAnSGB_202307, +).
 
-## bioconda
-SameStr can be install through conda by using the following command:
+## 1. pixi (recommended)
 ```
-conda install -c bioconda -c conda-forge samestr
-```
-
-## conda
-You can also clone this repository, recreate the environment with conda and install SameStr with pip:
-```
-git clone https://github.com/danielpodlesny/samestr.git
+git clone https://github.com/metaganal/samestr.git
 cd samestr
-conda env create -f environment.yml
-conda activate samestr
+pixi install                 # python, samtools, muscle, mafft, blast + samestr (editable)
+pixi run samestr --help
+pixi shell                   # or: a shell with the environment active
+pixi run -e test test        # optional: the test suite
+```
+Needs pixi >= 0.41. After changing `[tool.pixi.*]` in `pyproject.toml`, run
+`pixi lock` and commit `pixi.lock`.
+
+## 2. mamba / micromamba
+`environment.yml` holds the same versions as `pyproject.toml`:
+```
+git clone https://github.com/metaganal/samestr.git
+cd samestr
+mamba env create -f environment.yml      # or: micromamba create -f environment.yml
+mamba activate samestr                   # or: micromamba activate samestr
 pip install .
 ```
 
-## pypi
-SameStr can be installed from pypi with pip by using the following command:
+## 3. pip or uv
+SameStr itself installs from this repository with pip or uv:
 ```
-pip install samestr
+pip install .            # or: uv pip install .
 ```
-
-For the pip installation to work, make sure to install the following dependencies manually:
+The external tools are not on PyPI. Install them with pixi/mamba or your
+system's package manager, and make sure they are on `PATH`:
 
 ```
 blast>=2.6.0
@@ -110,6 +119,17 @@ muscle==3.8.1551 and/or mafft==7.515
 python>=3.9
 samtools==0.1.19
 ```
+
+## Container
+```
+docker pull ghcr.io/metaganal/samestr:latest
+apptainer pull samestr.sif docker://ghcr.io/metaganal/samestr:latest
+```
+Built from the pixi environment by `.github/workflows/docker-publish.yml`
+(tags `latest`, `main`, `sha-<commit>` and release versions).
+
+Upstream SameStr (without this fork's changes) is also on bioconda:
+`mamba install -c conda-forge -c bioconda samestr`.
 
 # Description
 You can refer to the command-line help at any of the following commands:

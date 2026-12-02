@@ -1,20 +1,25 @@
 name: Docker
 
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
+# Builds the SameStr image from the pixi environment in pyproject.toml
+# (installed from pixi.lock; no conda) and pushes it to GHCR:
+#
+#   ghcr.io/<owner>/samestr:sha-<short>   every build
+#   ghcr.io/<owner>/samestr:main, latest  pushes to main
+#   ghcr.io/<owner>/samestr:1.2.3, 1.2    tags v1.2.3
+#
+# Jobs: `lock` fails a missing or stale pixi.lock (and uploads the solved one),
+# `test` runs pytest in the pixi `test` environment, and `build` builds,
+# smoke-tests, pushes and signs the image after both pass. Pull requests
+# build and test only.
 
 on:
-  # schedule:
-  #   - cron: '27 18 * * *'
   push:
     branches: [ "main" ]
     # Publish semver tags as releases.
     tags: [ 'v*.*.*' ]
   pull_request:
     branches: [ "main" ]
-  # Manual (re)build, e.g. after changing the conda environment
+  # Manual (re)build, e.g. after changing the environment
   workflow_dispatch:
 
 env:
@@ -24,11 +29,80 @@ env:
   IMAGE_NAME: ${{ github.repository }}
   # Local tag of the image built for the smoke test
   TEST_TAG: samestr:test
+  PIXI_VERSION: v0.53.0
 
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
+  # The image installs with `pixi install --locked`, which refuses a lock that
+  # does not match pyproject.toml. Re-solve here and fail if pixi.lock is
+  # missing or moved. (`pixi lock --check` is no gate: in pixi 0.53 it
+  # rewrites a stale lock and still exits 0.)
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.0
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          run-install: false
+
+      - name: Solve environment
+        run: pixi lock
+
+      - name: Upload solved pixi.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixi.lock
+          path: pixi.lock
+          if-no-files-found: ignore
+
+      - name: pixi.lock is committed and up to date
+        run: |
+          if ! git ls-files --error-unmatch pixi.lock > /dev/null 2>&1; then
+            echo "::error file=pixi.lock::pixi.lock is not committed. Run 'pixi lock' (or download the pixi.lock artifact of this run) and commit it."
+            exit 1
+          fi
+          if ! git diff --exit-code --stat -- pixi.lock; then
+            echo "::error file=pixi.lock::pixi.lock is out of date with pyproject.toml. Run 'pixi lock' (or download the pixi.lock artifact of this run) and commit it."
+            exit 1
+          fi
+
+  test:
+    needs: lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pixi (test environment, from pixi.lock)
+        uses: prefix-dev/setup-pixi@v0.11.0
+        with:
+          pixi-version: ${{ env.PIXI_VERSION }}
+          environments: test
+          locked: true
+          cache: true
+
+      - name: Smoke test
+        run: pixi run -e test smoke
+
+      - name: pytest
+        run: pixi run -e test test
+
+  build:
+    needs: [lock, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
