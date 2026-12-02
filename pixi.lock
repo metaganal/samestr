@@ -1413,7 +1413,7 @@ packages:
 - pypi: ./
   name: samestr
   version: 1.2025.111
-  sha256: 162e7769ab11d8dec7389a39081ebfebe9f0588284c7cb2c1bc0bc3c1b2334db
+  sha256: 696b1138c3e319514afaa37fe0753e3113da8d0bf809ab712a652d7a5216dc50
   requires_dist:
   - biopython>=1.81
   - numpy>=1.24
