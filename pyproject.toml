@@ -22,6 +22,15 @@ classifiers = [
     "Natural Language :: English"
 ]
 
+# Launchers for the scripts in samestr/ (see samestr/_entrypoints.py). Also
+# on PATH under these names for the subprocess calls in `samestr convert`.
+[project.scripts]
+samestr = "samestr._entrypoints:samestr"
+"kpileup.py" = "samestr._entrypoints:kpileup"
+"kp2np.py" = "samestr._entrypoints:kp2np"
+"dump_file.py" = "samestr._entrypoints:dump_file"
+"filter_sam.py" = "samestr._entrypoints:filter_sam"
+
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
@@ -68,7 +77,8 @@ pytest = ">=7"
 test = "python -m pytest tests -ra"
 
 [tool.pixi.tasks]
-smoke = "samestr --version && samestr merge --help > /dev/null"
+# the commands and the tools `samestr convert` runs are on PATH and start
+smoke = """python -c "import shutil, sys; m = [t for t in ('samestr', 'kpileup.py', 'kp2np.py', 'dump_file.py', 'filter_sam.py', 'samtools') if not shutil.which(t)]; sys.exit('missing: ' + ' '.join(m) if m else 0)" && samestr --version && kp2np.py --help > /dev/null && samestr merge --help > /dev/null"""
 
 [tool.pixi.environments]
 default = { solve-group = "default" }

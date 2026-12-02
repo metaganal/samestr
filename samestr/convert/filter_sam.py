@@ -77,7 +77,7 @@ for line in fhandle:
 
     # calculate edit distance, total length
     [hbeg, alen, hend, tlen] = decode_cigar(cigar)
-    mismatch = int(re.search('[NX]M:i:(\d+)', line).group(1))
+    mismatch = int(re.search(r'[NX]M:i:(\d+)', line).group(1))
     match = alen - mismatch
 
     # handle SAM asterisks
