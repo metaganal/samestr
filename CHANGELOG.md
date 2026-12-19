@@ -60,8 +60,7 @@ let samestr install next to numpy 2, pandas 3 and Python 3.14.
   - It also reads a covtools-style zarr store (directory ending in `.zarr`,
     detected by `zarr.json`/`.zgroup`): array `coverage`, sample names from the
     `sample` array, `complete` and A, C, G, T order checked. zarr is an
-    optional dependency (clear error when missing); `pyproject.toml` and
-    `pixi.toml` are unchanged.
+    optional for pip installs (clear error when missing).
   - `--input-names` is optional for `.zarr` inputs, and a strainsim
     `<name>.samples.txt` is accepted wherever `<name>.names.txt` is (the
     clade is the part before it).
@@ -72,6 +71,17 @@ let samestr install next to numpy 2, pandas 3 and Python 3.14.
   - Tests: `tests/test_input_formats.py`.
 
 ### Changed
+
+- **pixi and mamba environments move to Python 3.11, numpy 1.26 and zarr
+  3.1+** (`zarr = ">=3.1,<4"`), so covtools zarr v3 stores are read and the zarr
+  tests run instead of skipping. These are the minimums of zarr 3.1. pandas
+  1.5.3, scipy 1.10.0, biopython 1.81 and the conda tools keep their pins.
+  `samestr stats`, `filter` and `compare` output is byte-identical to the
+  Python 3.9 / numpy 1.24.2 environment (real SGB1814/SGB6936 matrices,
+  strainsim exports, test fixtures). `pixi.lock` must be regenerated
+  (`pixi lock`) before the image builds with `pixi install --locked`.
+  `requirements.txt` is unchanged: zarr stays optional there, because zarr 3
+  needs Python >= 3.11 while pip installs still support 3.9.
 
 - `aln2stats` keeps its file handling and calls `sample_stats` for the
   numbers.

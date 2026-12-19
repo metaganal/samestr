@@ -7,12 +7,13 @@ channels:
   - bioconda
 dependencies:
   - biopython=1.81
-  - numpy=1.24.2
+  - numpy=1.26
   - pandas=1.5.3
   - scipy=1.10.0
-  - python=3.9
+  - python=3.11
   - blast>=2.6.0
   - muscle=3.8.1551
   - mafft=7.515
   - samtools=0.1.19
+  - zarr>=3.1,<4
   - pip

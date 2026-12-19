@@ -75,7 +75,7 @@ use mamba (or micromamba), or pip/uv with the external tools installed
 separately. Plain `conda` is not used for this fork.
 
 ## Requirements
-SameStr requires python>=3.9 and has been tested with the following software versions:
+SameStr requires python>=3.9 (the pixi and mamba environments use python 3.11, numpy 1.26 and zarr 3, which reading zarr v3 stores needs) and has been tested with the following software versions:
 - Samtools (v0.1.19)
 - MUSCLE (v3.8.31)
 - Glibc (v2.28)
@@ -86,7 +86,7 @@ SameStr is fully compatible with the databases from mOTUs (v2, 2.5, 3, +) and Me
 ```
 git clone https://github.com/metaganal/samestr.git
 cd samestr
-pixi install                 # python, samtools, muscle, mafft, blast + samestr (editable)
+pixi install                 # python 3.11, zarr 3, samtools, muscle, mafft, blast + samestr (editable)
 pixi run samestr --help
 pixi shell                   # or: a shell with the environment active
 pixi run -e test test        # optional: the test suite
@@ -296,7 +296,7 @@ samestr stats --marker-dir db/ --input-files cube.npz --input-names cube.samples
 samestr stats --marker-dir db/ --input-files cube.zarr --output-dir out_stats/
 ```
 
-The store must be marked `complete` and its `nucleotide` array, if present, must read A, C, G, T; it is detected by its zarr metadata (`zarr.json` or `.zgroup`), and the `.zarr` extension is what lets the command line pair it with a clade. Reading zarr needs the optional `zarr` package (`pip install zarr`; zarr v3 stores need zarr>=3 and Python>=3.11), which is not a SameStr dependency. Integer input is kept as is by `stats` and `compare`; `filter` casts it to float64 first, and its output is a float64 `arr_0` `.npz` as before. Memory use does not depend on the input dtype.
+The store must be marked `complete` and its `nucleotide` array, if present, must read A, C, G, T; it is detected by its zarr metadata (`zarr.json` or `.zgroup`), and the `.zarr` extension is what lets the command line pair it with a clade. Reading zarr needs the `zarr` package (`pip install 'zarr>=3.1,<4'`, Python>=3.11). The pixi and mamba environments include it; it is not a pip dependency of SameStr, so a plain `pip install .` stays usable on Python 3.9. Integer input is kept as is by `stats` and `compare`; `filter` casts it to float64 first, and its output is a float64 `arr_0` `.npz` as before. Memory use does not depend on the input dtype.
 
 ## extract
 The module **`samestr extract`** obtains MetaPhlAn or mOTUs marker sequences from reference genomes by using BLASTN. 

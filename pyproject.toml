@@ -46,7 +46,11 @@ dependencies = { file = ["requirements.txt"] }
 #     pixi run samestr --help
 #     pixi run -e test test      # pytest
 #
-# The versions match environment.yml (the mamba fallback). After editing this
+# The versions match environment.yml (the mamba fallback). Python 3.11 and
+# numpy 1.26 are the floor of zarr 3.1 (covtools-style zarr v3 input); pandas,
+# scipy, biopython and the conda tools keep their earlier pins, and `samestr
+# stats|filter|compare` output was checked byte-identical against the previous
+# python 3.9 / numpy 1.24.2 environment. After editing this
 # section, run `pixi lock` and commit pixi.lock: the Docker image installs with
 # `pixi install --locked`, and CI fails a stale lock before building.
 # Needs pixi >= 0.41 (older: rename [tool.pixi.workspace] to [tool.pixi.project]).
@@ -57,9 +61,10 @@ channels = ["conda-forge", "bioconda"]
 platforms = ["linux-64"]
 
 [tool.pixi.dependencies]
-python = "3.9.*"
+python = "3.11.*"
 biopython = "1.81.*"
-numpy = "1.24.2.*"
+numpy = "1.26.*"
+zarr = ">=3.1,<4"
 pandas = "1.5.3.*"
 scipy = "1.10.0.*"
 blast = ">=2.6.0"
