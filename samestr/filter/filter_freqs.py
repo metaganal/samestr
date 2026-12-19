@@ -6,7 +6,7 @@ import warnings
 import numpy as np
 import gzip
 
-from samestr.utils.utilities import load_numpy_file
+from samestr.utils.utilities import load_numpy_file, load_sample_names
 from samestr.utils import clade_path
 
 LOG = logging.getLogger(__name__)
@@ -116,8 +116,7 @@ def filter_freqs(args):
         return True
 
     # load sample order
-    with open(args['input_name'], 'r') as file:
-        samples = file.read().strip().split('\n')
+    samples = load_sample_names(args['input_name'], args['input_file'])
 
     # load sample selection
     if args['input_select'] is not None:
@@ -130,6 +129,8 @@ def filter_freqs(args):
 
     # load freqs
     x = load_numpy_file(args['input_file'])
+    # integer input (strainsim, covtools zarr): NaN is assigned below
+    x = x.astype(np.float64, copy=False)
     total_clade_markers_size = x.shape[1]
     np.seterr(divide='ignore', invalid='ignore')
     initial_pos = set(range(total_clade_markers_size))
@@ -351,7 +352,7 @@ def filter_freqs(args):
         return None
 
     # Save retained samples to file
-    samples_file =os.path.join(args['output_dir'], basename(args['input_name']))
+    samples_file = os.path.join(args['output_dir'], args['clade'] + '.names.txt')
     with open(samples_file, 'w') as file:
         txt = '\n'.join(samples)
         file.write(txt)

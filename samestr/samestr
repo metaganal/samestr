@@ -35,6 +35,7 @@ from samestr.utils.file_mapping import (
 from samestr.utils.ooSubprocess import parallelize_async, serialize
 from samestr.utils.parse_args import read_params
 from samestr.utils.utilities import (
+	is_zarr_store,
 	list_group_by_basename,
 	load_samestr_db_manifest,
 	read_json,
@@ -126,9 +127,9 @@ def samestr(input_args):
         'convert': ['.sam', '.sam.bz2', '.bam'],
         'extract': ['.fasta', '.fa', '.fna', '.fasta.gz', '.fa.gz', '.fna.gz'],
         'merge': ['.npy', '.npy.gz', '.npz'],
-        'filter': ['.npy', '.npy.gz', '.npz'],
-        'stats': ['.npy', '.npy.gz', '.npz'],
-        'compare': ['.npy', '.npy.gz', '.npz'],
+        'filter': ['.npy', '.npy.gz', '.npz', '.zarr'],
+        'stats': ['.npy', '.npy.gz', '.npz', '.zarr'],
+        'compare': ['.npy', '.npy.gz', '.npz', '.zarr'],
         'summarize': [''],
         'fst': ['']
     }
@@ -150,6 +151,12 @@ def samestr(input_args):
                 if not args['input_files']:
                     raise ValueError(f"Cannot find any .npz files in {args['input_dir']}.")
                 
+        # zarr stores are directories: tolerate a trailing slash
+        if input_args['command'] in ('filter', 'stats', 'compare'):
+            input_args['input_files'] = [
+                f.rstrip('/') if f.rstrip('/').endswith('.zarr') else f
+                for f in input_args['input_files']]
+
         input_args['input_extension'] = get_uniform_extension(
             input_args['input_files'], accepted_extensions)
 
@@ -217,6 +224,11 @@ def samestr(input_args):
             sample_names = file_path.replace(
                 input_args['input_extension'], '.names.txt'
             )
+            if not isfile(sample_names):
+                # strainsim cube.npz sidecar
+                sample_names = file_path.replace(
+                    input_args['input_extension'], '.samples.txt'
+                )
             if isfile(sample_names):
                 with open(sample_names, 'r', encoding="utf8") as s_n:
                     sample = s_n.read().strip().split('\n')
@@ -247,7 +259,11 @@ def samestr(input_args):
         }
 
         for name in input_args['input_names']:
-            clade = basename(name).split('.names.txt')[0]
+            clade = basename(name)
+            for name_ext in ('.names.txt', '.samples.txt'):
+                if clade.endswith(name_ext):
+                    clade = clade[:-len(name_ext)]
+                    break
             if clade not in freqs:
                 LOG.warning('Skipping %s. Found name file '
                             'but no SNV profile.', clade)
@@ -255,6 +271,9 @@ def samestr(input_args):
                 freqs[clade].append(name)
 
         for clade, freq in list(freqs.items()):
+            if len(freq) == 1 and is_zarr_store(freq[0]):
+                # zarr stores carry their sample names
+                freq.append(None)
             if len(freq) != 2:
                 LOG.warning('Skipping [%s]. Found SNV profile '
                             'but no name file: %s' % (clade, ', '.join(freq)))

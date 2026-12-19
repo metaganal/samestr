@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from samestr.utils.utilities import load_numpy_file
+from samestr.utils.utilities import load_numpy_file, load_sample_names
 from samestr.utils.file_mapping import clade_path
 from samestr.filter.filter_freqs import read_marker_positions
 
@@ -924,8 +924,7 @@ def aln2stats(args):
         return True
 
     # load sample order
-    with open(args['input_name'], 'r') as file:
-        samples = file.read().strip().split('\n')
+    samples = load_sample_names(args['input_name'], args['input_file'])
 
     LOG.info('Gathering stats for %s found in %s samples.' %
              (args['clade'], len(samples)))

@@ -112,12 +112,94 @@ def list_group_by_basename(names, cut_name_endings):
             base_names[cut_name] = [input_file]
     return base_names
 
+ZARR_NUCLEOTIDES = ['A', 'C', 'G', 'T']
+NPZ_ARRAY_MEMBERS = ('arr_0', 'counts')  # SameStr, strainsim cube.npz
+
+
+def is_zarr_store(path):
+    """
+        True if path is a directory holding zarr metadata (zarr v3
+        zarr.json, or v2 .zgroup), whatever its name.
+    """
+    path = str(path)
+    return isdir(path) and (isfile(os.path.join(path, 'zarr.json')) or
+                            isfile(os.path.join(path, '.zgroup')))
+
+
+def _open_zarr_store(path):
+    """
+        Open a covtools-style zarr store read-only. zarr is optional.
+    """
+    try:
+        import zarr
+    except ImportError as e:
+        raise ImportError(
+            'Reading zarr stores (%s) needs the optional zarr package: '
+            'pip install zarr (v3 stores need zarr>=3, Python>=3.11).' % path
+        ) from e
+    root = zarr.open_group(str(path), mode='r')
+    attrs = dict(root.attrs)
+    if not attrs.get('complete', False):
+        raise ValueError(
+            'zarr store %s is not marked complete (attrs complete=%r, '
+            'samples_written=%r).' % (
+                path, attrs.get('complete'), attrs.get('samples_written')))
+    if 'coverage' not in root:
+        raise ValueError('zarr store %s has no "coverage" array.' % path)
+    if 'nucleotide' in root:
+        nuc = [str(n) for n in np.asarray(root['nucleotide'][:])]
+        if nuc != ZARR_NUCLEOTIDES:
+            raise ValueError('zarr store %s: nucleotide order is %s, '
+                             'expected %s.' % (path, nuc, ZARR_NUCLEOTIDES))
+    return root
+
+
+def load_zarr_sample_names(input_file):
+    """
+        Sample names (in row order) of a covtools-style zarr store.
+    """
+    root = _open_zarr_store(input_file)
+    if 'sample' not in root:
+        raise ValueError('zarr store %s has no "sample" array.' % input_file)
+    return [str(s) for s in np.asarray(root['sample'][:])]
+
+
+def load_sample_names(name_file, input_file):
+    """
+        Sample names for an input array: from name_file if given, else from
+        the zarr store itself.
+    """
+    if name_file is not None:
+        with open(name_file, 'r') as file:
+            return file.read().strip().split('\n')
+    if is_zarr_store(input_file):
+        return load_zarr_sample_names(input_file)
+    raise ValueError('No sample name file for %s.' % input_file)
+
+
 def load_numpy_file(input_file):
     """
-        Load numpy file
+        Load a SNV profile array (samples, positions, 4; ACGT).
+
+        Accepts .npy, .npy.gz, .npz (member arr_0, or counts as written by
+        strainsim cube.npz) of any dtype, and covtools-style zarr stores
+        (array coverage). The stored dtype is kept.
     """
+    if is_zarr_store(input_file):
+        root = _open_zarr_store(input_file)
+        x = np.asarray(root['coverage'][:])
+        if x.ndim != 3 or x.shape[2] != 4:
+            raise ValueError('zarr store %s: coverage has shape %s, expected '
+                             '(samples, positions, 4).' % (input_file, x.shape))
+        return x
     if input_file.endswith('.npz'):
-        return np.load(input_file, allow_pickle=True)['arr_0']
+        with np.load(input_file, allow_pickle=True) as npz:
+            for member in NPZ_ARRAY_MEMBERS:
+                if member in npz.files:
+                    return npz[member]
+            raise ValueError('%s has none of the array members %s (found: %s).'
+                             % (input_file, ', '.join(NPZ_ARRAY_MEMBERS),
+                                ', '.join(npz.files)))
     elif input_file.endswith('.npy.gz'):
         with gzip.open(input_file, 'rb') as f:
             return np.load(f, allow_pickle=True)

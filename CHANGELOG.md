@@ -52,6 +52,25 @@ let samestr install next to numpy 2, pandas 3 and Python 3.14.
     So are pairs with π_between = 0, such as two identical clonal samples.
   - Library functions: `samestr.fst.hudson_fst` and `samestr.fst.clade_fst`.
 
+- **Integer and zarr input** for `samestr filter`, `stats` and `compare`
+  (and `merge` for arrays):
+  - `load_numpy_file` accepts integer `.npz`/`.npy` of any dtype and an `.npz`
+    whose array member is `counts` (strainsim `cube.npz`) when `arr_0` is
+    absent. float64 `arr_0` input is read exactly as before.
+  - It also reads a covtools-style zarr store (directory ending in `.zarr`,
+    detected by `zarr.json`/`.zgroup`): array `coverage`, sample names from the
+    `sample` array, `complete` and A, C, G, T order checked. zarr is an
+    optional dependency (clear error when missing); `pyproject.toml` and
+    `pixi.toml` are unchanged.
+  - `--input-names` is optional for `.zarr` inputs, and a strainsim
+    `<name>.samples.txt` is accepted wherever `<name>.names.txt` is (the
+    clade is the part before it).
+  - `samestr filter` casts integer input to float64 before assigning NaN (it
+    crashed with `cannot convert float NaN to integer`); its output stays a
+    float64 `arr_0` `.npz`, and its `<clade>.names.txt` is named after the
+    clade.
+  - Tests: `tests/test_input_formats.py`.
+
 ### Changed
 
 - `aln2stats` keeps its file handling and calls `sample_stats` for the

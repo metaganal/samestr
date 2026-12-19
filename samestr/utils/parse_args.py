@@ -377,14 +377,14 @@ def read_params():
         metavar='NPY',
         default=[],
         type=str,
-        help='Path to input SNV profiles. Should have .npy, .npz or .npy.gz extension.')
+        help='Path to input SNV profiles. Should have .npy, .npz, .npy.gz or .zarr extension.')
 
     merge_input.add_argument(
         '--input-dir',
         required=False,
         metavar='INPUT_DIR',
         type=str,
-        help='Path to input SNV profiles. Should have .npy, .npz or .npy.gz extension.')
+        help='Path to input SNV profiles. Should have .npy, .npz, .npy.gz or .zarr extension.')
 
     # output
     merge_output = merge_parser.add_argument_group('Output arguments')
@@ -439,15 +439,17 @@ def read_params():
         metavar='NPY',
         default=[],
         type=str,
-        help='Path to input SNV Profiles. Should have .npy, .npz or .npy.gz extension.')
+        help='Path to input SNV Profiles. Should have .npy, .npz, .npy.gz or .zarr extension.')
     filter_input.add_argument(
         '--input-names',
-        required=True,
+        required=False,
         nargs='+',
         metavar='TXT',
         default=[],
         type=str,
-        help='Path to input name files.')
+        help='Path to input name files (<clade>.names.txt, or strainsim '
+             '<clade>.samples.txt). Optional for .zarr inputs: their '
+             'sample names are read from the store.')
 
     # output
     filter_output = filter_parser.add_argument_group('Output arguments')
@@ -640,15 +642,17 @@ def read_params():
         metavar='NPY',
         default=[],
         type=str,
-        help='Path to input SNV profiles. Should have .npy, .npz or .npy.gz extension.')
+        help='Path to input SNV profiles. Should have .npy, .npz, .npy.gz or .zarr extension.')
     stats_input.add_argument(
         '--input-names',
-        required=True,
+        required=False,
         nargs='+',
         metavar='FILEPATH',
         default=[],
         type=str,
-        help='Path to input name files.')
+        help='Path to input name files (<clade>.names.txt, or strainsim '
+             '<clade>.samples.txt). Optional for .zarr inputs: their '
+             'sample names are read from the store.')
 
     # output
     stats_output = stats_parser.add_argument_group('Output arguments')
@@ -695,15 +699,17 @@ def read_params():
         metavar='NPY',
         default=[],
         type=str,
-        help='Path to input SNV Profiles. Should have .npy, .npz or .npy.gz extension.')
+        help='Path to input SNV Profiles. Should have .npy, .npz, .npy.gz or .zarr extension.')
     compare_input.add_argument(
         '--input-names',
-        required=True,
+        required=False,
         nargs='+',
         metavar='TXT',
         default=[],
         type=str,
-        help='Path to input name files.')
+        help='Path to input name files (<clade>.names.txt, or strainsim '
+             '<clade>.samples.txt). Optional for .zarr inputs: their '
+             'sample names are read from the store.')
 
     # output
     compare_output = compare_parser.add_argument_group('Output arguments')

@@ -282,6 +282,22 @@ This step converts the marker alignment to a nucleotide variant profile. The out
 | G | 0 | 0 | 0 | 0 | .. |
 | T | 0 | 0 | 14 | 0 | .. |
 
+### Accepted input formats
+`samestr filter`, `stats` and `compare` (and `merge`, for the array files) read any of these per-clade arrays, all shaped `(samples, positions, 4)` in A, C, G, T order:
+
+| Input | Extension | Sample names |
+| :--- | :--- | :--- |
+| SameStr array, any dtype (float64, or integer such as uint16) | `.npz` (member `arr_0`), `.npy`, `.npy.gz` | `<clade>.names.txt` beside it, passed with `--input-names` |
+| strainsim `cube.npz` (uint16, member `counts`) | `.npz` | strainsim's `cube.samples.txt`, passed with `--input-names` (the clade is then `cube`). `strainsim export samestr` writes `<clade>.npz` + `<clade>.names.txt` instead |
+| covtools-style zarr store (array `coverage`) | `.zarr` directory | read from the store's `sample` array; `--input-names` is optional (if given, it wins) |
+
+```
+samestr stats --marker-dir db/ --input-files cube.npz --input-names cube.samples.txt --output-dir out_stats/
+samestr stats --marker-dir db/ --input-files cube.zarr --output-dir out_stats/
+```
+
+The store must be marked `complete` and its `nucleotide` array, if present, must read A, C, G, T; it is detected by its zarr metadata (`zarr.json` or `.zgroup`), and the `.zarr` extension is what lets the command line pair it with a clade. Reading zarr needs the optional `zarr` package (`pip install zarr`; zarr v3 stores need zarr>=3 and Python>=3.11), which is not a SameStr dependency. Integer input is kept as is by `stats` and `compare`; `filter` casts it to float64 first, and its output is a float64 `arr_0` `.npz` as before. Memory use does not depend on the input dtype.
+
 ## extract
 The module **`samestr extract`** obtains MetaPhlAn or mOTUs marker sequences from reference genomes by using BLASTN. 
 

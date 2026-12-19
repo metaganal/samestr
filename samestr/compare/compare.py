@@ -9,7 +9,7 @@ from scipy import sparse
 from Bio import Seq, SeqRecord, AlignIO
 from Bio.Align import MultipleSeqAlignment
 
-from samestr.utils.utilities import load_numpy_file
+from samestr.utils.utilities import load_numpy_file, load_sample_names
 from samestr.filter import consensus
 from samestr.stats.alignment_stats import _site_pi_from_counts
 
@@ -176,8 +176,7 @@ def compare(args):
         return True
 
     # load sample order
-    with open(args['input_name'], 'r') as file:
-        samples = file.read().strip().split('\n')
+    samples = load_sample_names(args['input_name'], args['input_file'])
 
     # skip if fewer than args['samples_min_n'] samples
     if len(samples) < 2:
