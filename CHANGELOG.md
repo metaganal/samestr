@@ -99,6 +99,21 @@ let samestr install next to numpy 2, pandas 3 and Python 3.14.
   (`dynamic = ["dependencies"]`). Before this, `[project]` declared none, so
   pip installed samestr without them.
 
+### Fixed
+
+- **Parallel steps fail instead of hanging when a worker dies.** `convert`,
+  `merge`, `filter`, `stats`, `compare` and `extract` ran their `--nprocs`
+  workers on a `multiprocessing.Pool`. If a worker process was killed (e.g. for
+  running out of memory) or called `exit()` (a profile/database version
+  mismatch, a missing SAM/BAM), the pool waited forever for its result: the job
+  sat silently until its time limit. The workers now run on a
+  `concurrent.futures` executor. A killed worker raises `BrokenProcessPool`,
+  `exit()` in a worker raises `WorkerExit`, and the first failure of any task
+  cancels the queued tasks and terminates the running worker processes, so the
+  command exits non-zero at once. Results keep their input order, as before.
+  With `--nprocs 1`, an exception in `extract` now propagates unchanged instead
+  of being replaced by a `TypeError`.
+
 ### Notes
 
 - Sequencing error left in the counts acts as within-sample diversity at

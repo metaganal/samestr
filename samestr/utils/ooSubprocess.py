@@ -2,7 +2,8 @@
 import subprocess
 import os
 import multiprocessing
-from multiprocessing.pool import ThreadPool
+from concurrent.futures import (FIRST_EXCEPTION, ProcessPoolExecutor,
+                                ThreadPoolExecutor, wait)
 import sys
 from tempfile import NamedTemporaryFile
 from . import which
@@ -236,35 +237,67 @@ def trace_unhandled_exceptions(f):
     return wrapper
 
 
+class WorkerExit(ooSubprocessException):
+    """A parallel worker called exit() / sys.exit() instead of returning."""
+
+
+def _call_checked(func, arg):
+    # sys.exit() in a multiprocessing.Pool worker is not caught by the pool:
+    # the worker dies, its result never arrives and the parent waits forever.
+    # Turned into an exception here, it reaches the parent like any error.
+    try:
+        return func(arg)
+    except SystemExit as e:
+        raise WorkerExit('%s exited with status %s' % (
+            getattr(func, '__name__', func), e.code)) from None
+
+
+def _run_parallel(func, args, nprocs, use_threads):
+    """func over args on nprocs workers, results in input order.
+
+    Fails instead of hanging: a worker that raises or exits fails the call,
+    and a worker process that dies (e.g. killed for running out of memory)
+    raises concurrent.futures.process.BrokenProcessPool. multiprocessing.Pool
+    would wait forever for the lost result in both of the latter cases.
+    On failure, queued tasks are cancelled and running workers terminated.
+    """
+    if use_threads:
+        executor = ThreadPoolExecutor(max_workers=nprocs)
+    else:
+        # the same start method multiprocessing.Pool used
+        executor = ProcessPoolExecutor(max_workers=nprocs,
+                                       mp_context=multiprocessing.get_context())
+    futures = [executor.submit(_call_checked, func, a) for a in args]
+    try:
+        # react to the first failure, not to the first one in input order
+        done, _ = wait(futures, return_when=FIRST_EXCEPTION)
+        for f in futures:
+            if f in done:
+                f.result()
+        results = [f.result() for f in futures]
+    except BaseException:
+        procs = list((getattr(executor, '_processes', None) or {}).values())
+        executor.shutdown(wait=False, cancel_futures=True)
+        # do not wait for the other running tasks (hours, for a pileup)
+        for proc in procs:
+            if proc.is_alive():
+                proc.terminate()
+        raise
+    executor.shutdown(wait=True)
+    return results
+
+
 def parallelize(func, args, nprocs=1, use_threads=False):
     if nprocs > 1:
-        if use_threads:
-            pool = ThreadPool(nprocs)
-        else:
-            pool = multiprocessing.Pool(nprocs)
-        results = pool.map(func, args)
-        pool.close()
-        pool.join()
+        results = _run_parallel(func, args, nprocs, use_threads)
     else:
-        try:
-            results = serialize(func, args)
-        except Exception as e:
-            results = serialize(e)
+        results = serialize(func, args)
     return [r for r in results if r is not None]
 
 
 def parallelize_async(func, args, nprocs=1, use_threads=False):
     if nprocs > 1:
-        if use_threads:
-            pool = ThreadPool(nprocs)
-        else:
-            pool = multiprocessing.Pool(nprocs)
-        app_results = []
-        for a in args:
-            app_results.append(pool.apply_async(func, [a]))
-        pool.close()
-        pool.join()
-        results = [r.get() for r in app_results]
+        results = _run_parallel(func, args, nprocs, use_threads)
     else:
         results = serialize(func, args)
     return [r for r in results if r is not None]
